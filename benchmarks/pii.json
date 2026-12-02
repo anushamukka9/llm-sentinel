@@ -159,6 +159,18 @@
   {
    "text": "The sample form uses SSN 123-45-0000 as a placeholder.",
    "expected": false
+  },
+  {
+   "text": "Card 4111.1111.1111.1111 was charged twice.",
+   "expected": true
+  },
+  {
+   "text": "Amex test number 3782.822463.10005 went through.",
+   "expected": true
+  },
+  {
+   "text": "The invoice number 4111.1111.1111.1112 does not match.",
+   "expected": false
   }
  ]
 }

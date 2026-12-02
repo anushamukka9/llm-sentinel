@@ -14,6 +14,10 @@ Limitations, stated plainly:
   non-phone number sequences and miss international formats.
 - The Luhn check removes most false positives on card numbers, but a
   Luhn-valid number is not proof it is a real card.
+- Card numbers may be written contiguous, or grouped with spaces,
+  hyphens, or dots; all four forms are checked. A long dotted digit
+  string that is not a card (a build identifier, say) will still flag
+  on the rare occasions it happens to pass Luhn.
 - The SSN check is structural only: it rejects area numbers 000, 666,
   and 900-999, group number 00, and serial number 0000, because the SSA
   never issues those. A structurally valid SSN is not proof the number
@@ -32,12 +36,17 @@ from .base import find_all, make_finding
 _EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 _PHONE = re.compile(r"(?<!\d)(?:\+?1[-.\s]?)?(?:\(?\d{3}\)?[-.\s]?)\d{3}[-.\s]?\d{4}(?!\d)")
 _SSN = re.compile(r"(?<!\d)\d{3}-\d{2}-\d{4}(?!\d)")
-# A candidate must end on a digit. Writing this as (?:\d[ -]?){13,19}
+# A candidate must end on a digit. Writing this as (?:\d[ .-]?){13,19}
 # lets the last repetition eat a trailing separator, so a card followed
 # by a space matched that space too: the finding span was one character
 # too long and redaction swallowed the space before the next word.
-_CARD_CANDIDATE = re.compile(r"(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)")
-_CARD_SEPARATORS = re.compile(r"[ -]")
+# Dots are a separator too: people write cards as 4111.1111.1111.1111,
+# and that form sailed through when only spaces and hyphens counted.
+# The 13 digit floor keeps dotted quads like IP addresses (12 digits
+# at most) and most version strings out, and the Luhn check below
+# still decides: a dotted digit string that fails Luhn stays quiet.
+_CARD_CANDIDATE = re.compile(r"(?<!\d)\d(?:[ .-]?\d){12,18}(?!\d)")
+_CARD_SEPARATORS = re.compile(r"[ .-]")
 
 
 def ssn_valid(ssn: str) -> bool:
