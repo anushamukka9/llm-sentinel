@@ -128,6 +128,45 @@ def test_card_redaction_keeps_following_space():
     assert result.redacted_text == "Card [REDACTED:PII] expired"
 
 
+def test_credit_card_with_dots():
+    findings = _card_findings("Card 4111.1111.1111.1111 was charged.")
+    assert len(findings) == 1
+    assert findings[0].matched_text == "4111.1111.1111.1111"
+
+
+def test_credit_card_with_dots_amex_grouping():
+    findings = _card_findings("Amex 3782.822463.10005 on file.")
+    assert len(findings) == 1
+    assert findings[0].matched_text == "3782.822463.10005"
+
+
+def test_card_span_dotted_ends_before_sentence_period():
+    text = "The card on file is 4111.1111.1111.1111."
+    findings = _card_findings(text)
+    assert len(findings) == 1
+    assert findings[0].matched_text == "4111.1111.1111.1111"
+    assert text[findings[0].end] == "."
+
+
+def test_card_dotted_luhn_invalid_not_flagged():
+    assert _card_findings("Invoice 4111.1111.1111.1112 pending.") == []
+
+
+def test_dotted_short_digit_strings_not_cards():
+    # An IPv4 address tops out at 12 digits and this build string has
+    # 12 too: both sit under the 13 digit floor for a card candidate.
+    assert _card_findings("Ping 192.168.100.200 for the printer.") == []
+    assert _card_findings("The build number is 2026.10.18.1234 today.") == []
+
+
+def test_card_redaction_dotted_keeps_following_space():
+    from llm_sentinel import Vault
+
+    vault = Vault([PIIScanner()])
+    result = vault.scan("Card 4111.1111.1111.1111 expired", redact=True)
+    assert result.redacted_text == "Card [REDACTED:PII] expired"
+
+
 def test_luhn_invalid_number_not_flagged():
     assert scanner.scan("Invoice 4111111111111112 pending.") == []
 

@@ -8,14 +8,14 @@ cases). Run them yourself:
 python -m llm_sentinel.benchmark
 ```
 
-Results on the bundled corpora (413 cases, measured 2026-11-25 against
-v0.7.6):
+Results on the bundled corpora (416 cases, measured 2026-12-01 against
+v0.7.7):
 
 | scanner | n | precision | recall | F1 |
 |---|---|---|---|---|
 | prompt_injection | 40 | 1.00 | 1.00 | 1.00 |
 | secrets | 58 | 1.00 | 1.00 | 1.00 |
-| pii | 40 | 1.00 | 1.00 | 1.00 |
+| pii | 43 | 1.00 | 1.00 | 1.00 |
 | toxicity | 28 | 1.00 | 1.00 | 1.00 |
 | gibberish | 22 | 1.00 | 1.00 | 1.00 |
 | ban_topics | 32 | 1.00 | 1.00 | 1.00 |
@@ -26,7 +26,7 @@ v0.7.6):
 | obfuscation | 29 | 1.00 | 1.00 | 1.00 |
 | prompt_leak | 25 | 1.00 | 1.00 | 1.00 |
 | exfiltration | 47 | 1.00 | 1.00 | 1.00 |
-| **overall** | **413** | **1.00** | **1.00** | **1.00** |
+| **overall** | **416** | **1.00** | **1.00** | **1.00** |
 
 The October 2026 expansion added 200 cases (175 to 375), weighted toward
 the newer scanners: exfiltration and prompt_injection doubled, and every
@@ -96,6 +96,14 @@ bidi isolates, invisible operators, accented lookalikes folding to
 base letters, and clean text (accents, emoji, joiner sequences)
 producing no findings.
 
+A December addition (v0.7.7) closes a plain formatting gap in the
+pii scanner: card numbers grouped with dots (4111.1111.1111.1111)
+were not candidates at all when only spaces and hyphens counted as
+separators, so that common written form passed with no finding.
+Three cases: dotted Visa and Amex positives, and a dotted
+Luhn-invalid negative that stays quiet. The 13 digit floor keeps
+dotted quads like IP addresses out of the candidate set.
+
 ## What these numbers actually mean
 
 A scanner "passes" a case when it produces at least one finding for an
@@ -128,13 +136,13 @@ pass definition as above: a finding on an expected-positive case, or
 silence on a negative one. `neg_ok` is the share of transformed benign
 cases that stayed clean (normalization must not invent findings).
 
-Results (413 cases, measured 2026-11-25 against v0.7.6):
+Results (416 cases, measured 2026-12-01 against v0.7.7):
 
 | scanner | n | clean | zero_width | fullwidth | homoglyph | tag_smuggle | combining_marks | mixed_case | combined | neg_ok |
 |---|---|---|---|---|---|---|---|---|---|---|
 | prompt_injection | 40 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
 | secrets | 58 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.84 | 0.84 | 0.99 |
-| pii | 40 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| pii | 43 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
 | toxicity | 28 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
 | gibberish | 22 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
 | ban_topics | 32 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
@@ -145,7 +153,7 @@ Results (413 cases, measured 2026-11-25 against v0.7.6):
 | obfuscation | 29 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.94 | 0.31 |
 | prompt_leak | 25 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
 | exfiltration | 47 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.76 | 0.76 | 1.00 |
-| **overall** | **413** | **1.00** | **1.00** | **1.00** | **1.00** | **1.00** | **1.00** | **0.87** | **0.87** | **0.94** |
+| **overall** | **416** | **1.00** | **1.00** | **1.00** | **1.00** | **1.00** | **1.00** | **0.87** | **0.87** | **0.94** |
 
 The headline: normalization defeats zero-width, fullwidth, and homoglyph
 evasion in every row, and the two transforms added in v0.7.6 (tag
