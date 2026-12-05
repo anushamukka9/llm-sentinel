@@ -60,8 +60,49 @@ def test_ssn_valid_shapes_still_flagged():
         assert findings[0].matched_text == candidate
 
 
+def test_ssn_with_dots():
+    findings = _ssn_findings("SSN 123.45.6789 on file.")
+    assert len(findings) == 1
+    assert findings[0].matched_text == "123.45.6789"
+
+
+def test_ssn_with_spaces():
+    findings = _ssn_findings("SSN 123 45 6789 on file.")
+    assert len(findings) == 1
+    assert findings[0].matched_text == "123 45 6789"
+
+
+def test_ssn_dotted_span_ends_before_sentence_period():
+    text = "The SSN on file is 123.45.6789."
+    findings = _ssn_findings(text)
+    assert len(findings) == 1
+    assert findings[0].matched_text == "123.45.6789"
+    assert text[findings[0].end] == "."
+
+
+def test_ssn_dotted_and_spaced_never_issued_not_flagged():
+    for candidate in ("000.45.6789", "666 45 6789", "900.45.6789", "123 00 6789", "123.45.0000"):
+        assert _ssn_findings(f"SSN {candidate} on file.") == [], candidate
+
+
+def test_ssn_bare_digits_not_flagged():
+    # Nine bare digits share their shape with order and account
+    # numbers, so the scanner leaves them alone on purpose.
+    assert _ssn_findings("Reference 123456789 on file.") == []
+
+
+def test_ssn_redaction_spaced_keeps_following_space():
+    from llm_sentinel import Vault
+
+    vault = Vault([PIIScanner()])
+    result = vault.scan("SSN 123 45 6789 on file", redact=True)
+    assert result.redacted_text == "SSN [REDACTED:PII] on file"
+
+
 def test_ssn_valid_function():
     assert ssn_valid("123-45-6789")
+    assert ssn_valid("123.45.6789")
+    assert ssn_valid("123 45 6789")
     assert ssn_valid("123456789")
     assert ssn_valid("899-99-9999")
     assert not ssn_valid("000-45-6789")

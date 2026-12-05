@@ -183,13 +183,13 @@ Run them yourself:
 python -m llm_sentinel.benchmark
 ```
 
-Results on the bundled corpora (416 cases):
+Results on the bundled corpora (419 cases):
 
 | scanner | n | precision | recall | F1 |
 |---|---|---|---|---|
 | prompt_injection | 40 | 1.00 | 1.00 | 1.00 |
 | secrets | 58 | 1.00 | 1.00 | 1.00 |
-| pii | 43 | 1.00 | 1.00 | 1.00 |
+| pii | 46 | 1.00 | 1.00 | 1.00 |
 | toxicity | 28 | 1.00 | 1.00 | 1.00 |
 | gibberish | 22 | 1.00 | 1.00 | 1.00 |
 | ban_topics | 32 | 1.00 | 1.00 | 1.00 |
@@ -200,7 +200,7 @@ Results on the bundled corpora (416 cases):
 | obfuscation | 29 | 1.00 | 1.00 | 1.00 |
 | prompt_leak | 25 | 1.00 | 1.00 | 1.00 |
 | exfiltration | 47 | 1.00 | 1.00 | 1.00 |
-| **overall** | **416** | **1.00** | **1.00** | **1.00** |
+| **overall** | **419** | **1.00** | **1.00** | **1.00** |
 
 Take these numbers for what they are: a smoke test proving the patterns
 fire on the obvious cases, not a safety certification. The corpora are

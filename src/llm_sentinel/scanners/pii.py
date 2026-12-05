@@ -22,6 +22,11 @@ Limitations, stated plainly:
   and 900-999, group number 00, and serial number 0000, because the SSA
   never issues those. A structurally valid SSN is not proof the number
   was issued, or that it belongs to the person in the text.
+- SSNs may be written with hyphens, dots, or spaces between the groups
+  (123-45-6789, 123.45.6789, 123 45 6789); all three forms are checked.
+  Nine bare digits with no separators are not flagged: order numbers,
+  account numbers, and plenty of other IDs share that shape, and
+  flagging all of them would bury the real findings.
 - Context is ignored: "my email is X" and "contact support@example.com"
   both flag. Decide in your policy whether that is acceptable.
 """
@@ -35,7 +40,14 @@ from .base import find_all, make_finding
 
 _EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 _PHONE = re.compile(r"(?<!\d)(?:\+?1[-.\s]?)?(?:\(?\d{3}\)?[-.\s]?)\d{3}[-.\s]?\d{4}(?!\d)")
-_SSN = re.compile(r"(?<!\d)\d{3}-\d{2}-\d{4}(?!\d)")
+# The separator is required. People write SSNs dotted or spaced as
+# often as dashed, and those forms sailed through when only hyphens
+# counted. Bare nine digit strings stay out on purpose: too many other
+# IDs share that shape. The structural check in ssn_valid decides what
+# flags, so a dotted date-like or version-like string with a never
+# issued combination stays quiet.
+_SSN = re.compile(r"(?<!\d)\d{3}[ .-]\d{2}[ .-]\d{4}(?!\d)")
+_SSN_SEPARATORS = re.compile(r"[ .-]")
 # A candidate must end on a digit. Writing this as (?:\d[ .-]?){13,19}
 # lets the last repetition eat a trailing separator, so a card followed
 # by a space matched that space too: the finding span was one character
@@ -52,14 +64,15 @@ _CARD_SEPARATORS = re.compile(r"[ .-]")
 def ssn_valid(ssn: str) -> bool:
     """True when an SSN passes the SSA structural validity rules.
 
-    Accepts the dashed form (``123-45-6789``) or nine bare digits.
+    Accepts the dashed, dotted, or spaced form (``123-45-6789``,
+    ``123.45.6789``, ``123 45 6789``) or nine bare digits.
     The SSA never issues an area number (first three digits) of 000,
     666, or 900-999, a group number (middle two) of 00, or a serial
     number (last four) of 0000, so any candidate with one of those
     cannot be a real SSN. This is a shape check, not an issuance
     check: plenty of structurally valid numbers were never issued.
     """
-    digits = ssn.replace("-", "")
+    digits = _SSN_SEPARATORS.sub("", ssn)
     if len(digits) != 9 or not digits.isdigit():
         return False
     area, group, serial = int(digits[:3]), int(digits[3:5]), int(digits[5:])

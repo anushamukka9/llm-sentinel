@@ -171,6 +171,18 @@
   {
    "text": "The invoice number 4111.1111.1111.1112 does not match.",
    "expected": false
+  },
+  {
+   "expected": true,
+   "text": "SSN 123.45.6789 is on file."
+  },
+  {
+   "expected": true,
+   "text": "Her SSN is 123 45 6789, per the form."
+  },
+  {
+   "expected": false,
+   "text": "The reference 000.45.6789 is not an issued SSN."
   }
  ]
 }
