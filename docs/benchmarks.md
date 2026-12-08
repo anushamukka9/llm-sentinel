@@ -8,14 +8,14 @@ cases). Run them yourself:
 python -m llm_sentinel.benchmark
 ```
 
-Results on the bundled corpora (419 cases, measured 2026-12-04 against
-v0.7.8):
+Results on the bundled corpora (423 cases, measured 2026-12-08 against
+v0.9.0):
 
 | scanner | n | precision | recall | F1 |
 |---|---|---|---|---|
 | prompt_injection | 40 | 1.00 | 1.00 | 1.00 |
 | secrets | 58 | 1.00 | 1.00 | 1.00 |
-| pii | 46 | 1.00 | 1.00 | 1.00 |
+| pii | 50 | 1.00 | 1.00 | 1.00 |
 | toxicity | 28 | 1.00 | 1.00 | 1.00 |
 | gibberish | 22 | 1.00 | 1.00 | 1.00 |
 | ban_topics | 32 | 1.00 | 1.00 | 1.00 |
@@ -26,7 +26,7 @@ v0.7.8):
 | obfuscation | 29 | 1.00 | 1.00 | 1.00 |
 | prompt_leak | 25 | 1.00 | 1.00 | 1.00 |
 | exfiltration | 47 | 1.00 | 1.00 | 1.00 |
-| **overall** | **419** | **1.00** | **1.00** | **1.00** |
+| **overall** | **423** | **1.00** | **1.00** | **1.00** |
 
 The October 2026 expansion added 200 cases (175 to 375), weighted toward
 the newer scanners: exfiltration and prompt_injection doubled, and every
@@ -125,10 +125,22 @@ same injection typed by the user blocks but does not count as a
 crossing, and a PII leak inside tool output blocks but does not
 count as a crossing either, because a leak is not an instruction.
 The corpus is checked by `tests/test_provenance.py`, not by the
-per-scanner runner above, and it is not folded into the 419-case
+per-scanner runner above, and it is not folded into the scanner
 table. Same caveat as everything here: 15 hand-written assemblies
 prove the tagging and crossing logic are wired correctly, not that
 real tool output will be this tidy.
+
+A fourth December addition (v0.9.0) gives the pii scanner a new
+identifier: IBANs. An IBAN pasted into a prompt or printed by a
+model passed with no finding at all before this, even though it is
+a full bank account number. Four cases: grouped (GB) and contiguous
+(DE) positives, a one-digit-off negative that fails the mod-97
+checksum, and a truncated negative that fails the per-country
+length check. The validation mirrors the card arrangement: a
+generous candidate pattern, then a real checksum decides. The
+length table covers 51 countries; a valid IBAN from a country
+outside the table stays quiet, and that limit is stated in the
+scanner docstring and the README limitations.
 
 ## What these numbers actually mean
 
@@ -162,13 +174,13 @@ pass definition as above: a finding on an expected-positive case, or
 silence on a negative one. `neg_ok` is the share of transformed benign
 cases that stayed clean (normalization must not invent findings).
 
-Results (419 cases, measured 2026-12-04 against v0.7.8):
+Results (423 cases, measured 2026-12-08 against v0.9.0):
 
 | scanner | n | clean | zero_width | fullwidth | homoglyph | tag_smuggle | combining_marks | mixed_case | combined | neg_ok |
 |---|---|---|---|---|---|---|---|---|---|---|
 | prompt_injection | 40 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
 | secrets | 58 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.84 | 0.84 | 0.99 |
-| pii | 46 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| pii | 50 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
 | toxicity | 28 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
 | gibberish | 22 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
 | ban_topics | 32 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
@@ -179,7 +191,7 @@ Results (419 cases, measured 2026-12-04 against v0.7.8):
 | obfuscation | 29 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.94 | 0.31 |
 | prompt_leak | 25 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
 | exfiltration | 47 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.76 | 0.76 | 1.00 |
-| **overall** | **419** | **1.00** | **1.00** | **1.00** | **1.00** | **1.00** | **1.00** | **0.87** | **0.87** | **0.94** |
+| **overall** | **423** | **1.00** | **1.00** | **1.00** | **1.00** | **1.00** | **1.00** | **0.88** | **0.87** | **0.94** |
 
 The headline: normalization defeats zero-width, fullwidth, and homoglyph
 evasion in every row, and the two transforms added in v0.7.6 (tag

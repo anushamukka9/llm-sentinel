@@ -183,6 +183,22 @@
   {
    "expected": false,
    "text": "The reference 000.45.6789 is not an issued SSN."
+  },
+  {
+   "text": "Pay the rent to GB29 NWBK 6016 1331 9268 19 this month.",
+   "expected": true
+  },
+  {
+   "text": "Wire it to DE89370400440532013000 before Friday.",
+   "expected": true
+  },
+  {
+   "text": "The reference GB29 NWBK 6016 1331 9268 18 failed validation.",
+   "expected": false
+  },
+  {
+   "text": "The truncated code DE89 3704 0044 0532 0130 was rejected.",
+   "expected": false
   }
  ]
 }

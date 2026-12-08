@@ -1,15 +1,22 @@
 """PII scanner.
 
 Detects common personally identifying information: email addresses, phone
-numbers, US Social Security numbers, and credit card numbers. Card numbers
-are validated with the Luhn check so random 16-digit strings do not flag,
-and SSNs are validated against the Social Security Administration's
-structural rules so combinations the SSA never issues do not flag either.
+numbers, US Social Security numbers, credit card numbers, and IBANs
+(international bank account numbers). Card numbers are validated with the
+Luhn check so random 16-digit strings do not flag, SSNs are validated
+against the Social Security Administration's structural rules so
+combinations the SSA never issues do not flag either, and IBANs are
+validated with the mod-97 checksum plus the per-country length table, so
+an IBAN-shaped string with a bad checksum or a wrong length stays quiet.
 
 Limitations, stated plainly:
-- Coverage is deliberately narrow (email, phone, SSN, card). Names,
-  addresses, dates of birth, passport numbers, and non-US identifiers are
-  not covered. This is not a general PII solution.
+- Coverage is deliberately narrow (email, phone, SSN, card, IBAN). Names,
+  addresses, dates of birth, and passport numbers are not covered. This
+  is not a general PII solution.
+- The IBAN length table covers the countries listed in ``IBAN_LENGTHS``;
+  a valid IBAN from a country outside that table will not flag. IBANs
+  are matched in their usual uppercase form or lowercase; mixed-case
+  renderings are not matched.
 - Phone detection is US-centric and heuristic; it will flag some
   non-phone number sequences and miss international formats.
 - The Luhn check removes most false positives on card numbers, but a
@@ -60,6 +67,98 @@ _SSN_SEPARATORS = re.compile(r"[ .-]")
 _CARD_CANDIDATE = re.compile(r"(?<!\d)\d(?:[ .-]?\d){12,18}(?!\d)")
 _CARD_SEPARATORS = re.compile(r"[ .-]")
 
+# IBANs: two-letter country code, two check digits, then the BBAN.
+# Written either as one run or in space-separated groups of four.
+# The candidate pattern is generous on purpose; iban_valid does the
+# real work (per-country length plus the mod-97 checksum), the same
+# arrangement as cards (generous candidate, Luhn decides).
+_IBAN_CANDIDATE = re.compile(
+    r"\b[A-Za-z]{2}\d{2}(?: ?[A-Za-z0-9]{4}){1,7}(?: ?[A-Za-z0-9]{1,3})?\b"
+)
+
+# Total IBAN length per country code, for the countries whose IBANs
+# show up most often in prompts and documents. A country outside this
+# table is not checked, and that limit is stated in the docstring.
+IBAN_LENGTHS: dict[str, int] = {
+    "AD": 24,
+    "AE": 23,
+    "AL": 28,
+    "AT": 20,
+    "BA": 20,
+    "BE": 16,
+    "BG": 22,
+    "CH": 21,
+    "CZ": 24,
+    "DE": 22,
+    "DK": 18,
+    "EE": 20,
+    "ES": 24,
+    "FI": 18,
+    "FR": 27,
+    "GB": 22,
+    "GR": 27,
+    "HR": 21,
+    "HU": 28,
+    "IE": 19,
+    "IL": 23,
+    "IS": 26,
+    "IT": 27,
+    "KZ": 20,
+    "LB": 32,
+    "LI": 21,
+    "LT": 20,
+    "LU": 20,
+    "LV": 21,
+    "MC": 27,
+    "MD": 24,
+    "ME": 25,
+    "MT": 31,
+    "NL": 18,
+    "NO": 15,
+    "PK": 24,
+    "PL": 28,
+    "PS": 29,
+    "PT": 25,
+    "QA": 29,
+    "RO": 24,
+    "RS": 22,
+    "SA": 24,
+    "SE": 24,
+    "SI": 19,
+    "SK": 24,
+    "SM": 27,
+    "TN": 24,
+    "TR": 26,
+    "VG": 24,
+    "XK": 20,
+}
+
+
+def iban_valid(iban: str) -> bool:
+    """True when an IBAN passes its length and mod-97 checks.
+
+    Accepts the grouped form (``GB29 NWBK 6016 1331 9268 19``), the
+    contiguous form, and either case. The country code must be in
+    ``IBAN_LENGTHS`` and the total length must match that country.
+    The checksum follows ISO 13616: move the first four characters
+    to the end, expand letters to numbers (A is 10, Z is 35), and
+    the result mod 97 must be 1. This is a shape check, not proof
+    the account exists.
+    """
+    compact = iban.replace(" ", "").upper()
+    if len(compact) < 5 or not compact[:2].isalpha() or not compact[2:4].isdigit():
+        return False
+    if IBAN_LENGTHS.get(compact[:2]) != len(compact):
+        return False
+    if not compact.isalnum():
+        return False
+    rearranged = compact[4:] + compact[:4]
+    digits = "".join(ch if ch.isdigit() else str(ord(ch) - 55) for ch in rearranged)
+    remainder = 0
+    for i in range(0, len(digits), 7):
+        remainder = int(str(remainder) + digits[i : i + 7]) % 97
+    return remainder == 1
+
 
 def ssn_valid(ssn: str) -> bool:
     """True when an SSN passes the SSA structural validity rules.
@@ -93,7 +192,7 @@ def luhn_valid(digits: str) -> bool:
 
 
 class PIIScanner(Scanner):
-    """Flags email addresses, phone numbers, SSNs, and card numbers."""
+    """Flags email addresses, phone numbers, SSNs, cards, and IBANs."""
 
     name = "pii"
 
@@ -113,5 +212,10 @@ class PIIScanner(Scanner):
             if luhn_valid(digits):
                 findings.append(
                     make_finding(self.name, match, 0.9, "Credit card number (Luhn-valid)")
+                )
+        for match in find_all(_IBAN_CANDIDATE, text):
+            if iban_valid(match.group()):
+                findings.append(
+                    make_finding(self.name, match, 0.95, "IBAN (mod-97-valid bank account number)")
                 )
         return findings
