@@ -1,6 +1,6 @@
 """Tests for PIIScanner, incl. Luhn and SSN structural edge cases."""
 
-from llm_sentinel.scanners import PIIScanner, luhn_valid, ssn_valid
+from llm_sentinel.scanners import PIIScanner, iban_valid, luhn_valid, ssn_valid
 
 scanner = PIIScanner()
 
@@ -240,3 +240,64 @@ def test_multiple_pii_all_found():
     kinds = {f.message for f in findings}
     assert any("Email" in k for k in kinds)
     assert any("phone" in k for k in kinds)
+
+
+def _iban_findings(text):
+    return [f for f in scanner.scan(text) if "IBAN" in f.message]
+
+
+def test_iban_grouped():
+    findings = _iban_findings("Pay GB29 NWBK 6016 1331 9268 19 today.")
+    assert len(findings) == 1
+    assert findings[0].matched_text == "GB29 NWBK 6016 1331 9268 19"
+    assert findings[0].score >= 0.9
+
+
+def test_iban_contiguous_and_alphanumeric():
+    # German IBANs are all digits after the country code; French ones
+    # carry letters inside the BBAN. Both shapes must flag.
+    assert len(_iban_findings("Wire DE89370400440532013000 now.")) == 1
+    assert len(_iban_findings("FR14 2004 1010 0505 0001 3M02 606 is hers.")) == 1
+
+
+def test_iban_lowercase():
+    assert len(_iban_findings("lower gb29 nwbk 6016 1331 9268 19 here.")) == 1
+
+
+def test_iban_span_ends_before_sentence_period():
+    findings = _iban_findings("Pay GB29 NWBK 6016 1331 9268 19.")
+    assert len(findings) == 1
+    assert findings[0].matched_text == "GB29 NWBK 6016 1331 9268 19"
+
+
+def test_iban_bad_checksum_not_flagged():
+    # One digit off the valid GB example: the mod-97 checksum fails,
+    # so the string is IBAN-shaped but cannot be a real IBAN.
+    assert _iban_findings("Ref GB29 NWBK 6016 1331 9268 18 is wrong.") == []
+
+
+def test_iban_wrong_length_not_flagged():
+    # A truncated IBAN fails the per-country length check even though
+    # the prefix and grouping look right.
+    assert _iban_findings("Order DE89 3704 0044 0532 0130 is short.") == []
+
+
+def test_iban_unknown_country_not_flagged():
+    # XX is not an IBAN country in the table, so nothing flags; that
+    # limit is stated in the scanner docstring.
+    assert _iban_findings("Code XX29 NWBK 6016 1331 9268 19 here.") == []
+
+
+def test_iban_function():
+    assert iban_valid("GB29 NWBK 6016 1331 9268 19")
+    assert iban_valid("DE89370400440532013000")
+    assert not iban_valid("GB29 NWBK 6016 1331 9268 18")
+    assert not iban_valid("GB29 NWBK 6016 1331 9268")
+
+
+def test_iban_redaction_grouped_keeps_following_space():
+    from llm_sentinel import Vault
+
+    vault = Vault([PIIScanner()])
+    result = vault.scan("Pay GB29 NWBK 6016 1331 9268 19 today", redact=True)
+    assert result.redacted_text == "Pay [REDACTED:PII] today"
