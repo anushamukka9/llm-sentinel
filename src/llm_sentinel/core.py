@@ -52,12 +52,16 @@ class ScanResult:
         blocked: True when the policy says this text must not pass through.
         redacted_text: Text with every finding span replaced by a
             placeholder, or None when redaction was not requested.
+        source: Provenance label for the text (``system``, ``user``,
+            ``tool_output``, ``file``, or ``web``). Defaults to ``user``.
+            See llm_sentinel.provenance for what the labels mean.
     """
 
     text: str
     findings: list[Finding] = field(default_factory=list)
     blocked: bool = False
     redacted_text: str | None = None
+    source: str = "user"
 
     @property
     def passed(self) -> bool:

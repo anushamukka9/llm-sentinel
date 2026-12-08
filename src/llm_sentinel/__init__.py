@@ -18,6 +18,17 @@ Quickstart:
 
 from .core import Finding, Scanner, ScanResult
 from .normalize import normalize_text, normalize_with_map
+from .provenance import (
+    SOURCE_FILE,
+    SOURCE_SYSTEM,
+    SOURCE_TOOL_OUTPUT,
+    SOURCE_USER,
+    SOURCE_WEB,
+    SOURCES,
+    ProvenanceFinding,
+    ProvenanceResult,
+    TaggedSegment,
+)
 from .scanners import (
     BanTopicsScanner,
     CodeExecutionScanner,
@@ -37,11 +48,20 @@ from .scanners import (
 from .vault import COLLECT_ALL, FAIL_FAST, Vault, redact_spans
 from .wrapper import GuardedError, guarded
 
-__version__ = "0.7.8"
+__version__ = "0.8.0"
 
 __all__ = [
     "COLLECT_ALL",
     "FAIL_FAST",
+    "SOURCE_FILE",
+    "SOURCE_SYSTEM",
+    "SOURCE_TOOL_OUTPUT",
+    "SOURCE_USER",
+    "SOURCE_WEB",
+    "SOURCES",
+    "ProvenanceFinding",
+    "ProvenanceResult",
+    "TaggedSegment",
     "BanTopicsScanner",
     "CodeExecutionScanner",
     "ExfiltrationScanner",

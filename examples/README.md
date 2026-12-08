@@ -1,8 +1,8 @@
 # Examples
 
-Six small, runnable programs showing llm-sentinel doing its job in
+Seven small, runnable programs showing llm-sentinel doing its job in
 real setups. Each one is self-contained: copy it into your project and
-adapt it. All six run with no API keys and no network calls.
+adapt it. All seven run with no API keys and no network calls.
 
 ## fastapi_app.py
 
@@ -126,3 +126,21 @@ Expected output: the clean OpenAI-style call passes, the injection is
 blocked before the call, the leaky Anthropic-style reply is blocked on
 the way out, and the same reply comes back redacted with
 `redact=True`.
+
+## provenance_demo.py
+
+Provenance tagging on an assembled prompt: a system prompt, a user
+request, and a tool result, scanned segment by segment with
+`scan_tagged`. An instruction hiding in the tool result is reported as
+a boundary crossing (data trying to give orders). The same sentence
+typed by the user is blocked too, but reported as a direct attempt,
+not a crossing.
+
+```bash
+python examples/provenance_demo.py
+```
+
+Expected output: the clean assembly passes with no findings, the
+poisoned tool result is blocked with one crossing named
+`tool_output -> instruction`, and the user-typed version is blocked
+with no crossing.
