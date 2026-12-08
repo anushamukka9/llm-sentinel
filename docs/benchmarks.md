@@ -113,6 +113,23 @@ the SSA structural check still decides what flags. Nine bare digits
 stay unflagged on purpose: order and account numbers share that
 shape.
 
+A third December addition (v0.8.0) is not a scanner corpus at all:
+`benchmarks/provenance.json` holds 15 labeled prompt assemblies for
+the new provenance tagging (see the README provenance section).
+Each case is a set of source-tagged segments with two expected
+verdicts: whether an instruction crossed a boundary (an
+instruction-shaped finding in tool output, a file, or a web page),
+and whether the composed policy blocks the assembly. Both score
+1.00 (15/15), including the two cases that carry the design: the
+same injection typed by the user blocks but does not count as a
+crossing, and a PII leak inside tool output blocks but does not
+count as a crossing either, because a leak is not an instruction.
+The corpus is checked by `tests/test_provenance.py`, not by the
+per-scanner runner above, and it is not folded into the 419-case
+table. Same caveat as everything here: 15 hand-written assemblies
+prove the tagging and crossing logic are wired correctly, not that
+real tool output will be this tidy.
+
 ## What these numbers actually mean
 
 A scanner "passes" a case when it produces at least one finding for an

@@ -35,9 +35,13 @@ to leak.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 from .core import Finding, Scanner, ScanResult
 from .normalize import normalize_with_map
+
+if TYPE_CHECKING:
+    from .provenance import ProvenanceResult
 
 COLLECT_ALL = "collect_all"
 FAIL_FAST = "fail_fast"
@@ -190,7 +194,18 @@ class Vault:
     def threshold_for(self, scanner_name: str) -> float:
         return self.thresholds.get(scanner_name, self.default_threshold)
 
-    def scan(self, text: str, *, redact: bool = False) -> ScanResult:
+    def scan(self, text: str, *, redact: bool = False, source: str = "user") -> ScanResult:
+        """Scan one text. ``source`` is its provenance label.
+
+        The label rides along on the result (``result.source``) so a
+        caller logging findings can tell a user-typed injection from
+        one that arrived inside tool output. It does not change which
+        scanners run or what blocks; use :meth:`scan_tagged` when you
+        want boundary crossings computed across an assembled prompt.
+        """
+        from .provenance import validate_source
+
+        validate_source(source)
         findings: list[Finding] = []
         scan_text = text
         index_map: list[int] | None = None
@@ -213,7 +228,25 @@ class Vault:
         findings.sort(key=lambda f: f.score, reverse=True)
         blocked = any(f.score >= self.threshold_for(f.scanner) for f in findings)
         redacted = redact_spans(text, findings, self.placeholders) if redact else None
-        return ScanResult(text=text, findings=findings, blocked=blocked, redacted_text=redacted)
+        return ScanResult(
+            text=text, findings=findings, blocked=blocked, redacted_text=redacted, source=source
+        )
+
+    def scan_tagged(self, segments) -> ProvenanceResult:
+        """Scan an assembled prompt, segment by segment, with provenance.
+
+        Each segment is a TaggedSegment, a ``(source, text)`` pair, or a
+        ``{"source": ..., "text": ...}`` dict. Every finding comes back
+        tagged with the source of its segment, and instruction findings
+        from untrusted sources (tool output, files, web pages) are
+        reported as boundary crossings on the result. See
+        llm_sentinel.provenance for the model and its limits.
+        """
+        from .provenance import ProvenanceResult, coerce_segment
+
+        tagged = [coerce_segment(s) for s in segments]
+        results = [self.scan(seg.text, source=seg.source) for seg in tagged]
+        return ProvenanceResult(segments=tagged, results=results)
 
     def check(self, text: str) -> bool:
         """True when the text passes the policy (nothing blocks it)."""
