@@ -1,16 +1,19 @@
 """PII scanner.
 
 Detects common personally identifying information: email addresses, phone
-numbers, US Social Security numbers, credit card numbers, and IBANs
-(international bank account numbers). Card numbers are validated with the
-Luhn check so random 16-digit strings do not flag, SSNs are validated
-against the Social Security Administration's structural rules so
-combinations the SSA never issues do not flag either, and IBANs are
-validated with the mod-97 checksum plus the per-country length table, so
-an IBAN-shaped string with a bad checksum or a wrong length stays quiet.
+numbers, US Social Security numbers, Canadian Social Insurance numbers,
+credit card numbers, and IBANs (international bank account numbers). Card
+numbers are validated with the Luhn check so random 16-digit strings do
+not flag, SSNs are validated against the Social Security Administration's
+structural rules so combinations the SSA never issues do not flag either,
+SINs are validated with the same Luhn check plus the one structural rule
+that is not in dispute (the 8 series is never assigned to individuals),
+and IBANs are validated with the mod-97 checksum plus the per-country
+length table, so an IBAN-shaped string with a bad checksum or a wrong
+length stays quiet.
 
 Limitations, stated plainly:
-- Coverage is deliberately narrow (email, phone, SSN, card, IBAN). Names,
+- Coverage is deliberately narrow (email, phone, SSN, SIN, card, IBAN). Names,
   addresses, dates of birth, and passport numbers are not covered. This
   is not a general PII solution.
 - The IBAN length table covers the countries listed in ``IBAN_LENGTHS``;
@@ -34,6 +37,13 @@ Limitations, stated plainly:
   Nine bare digits with no separators are not flagged: order numbers,
   account numbers, and plenty of other IDs share that shape, and
   flagging all of them would bury the real findings.
+- SINs follow the same written-form rule: groups of three separated by
+  hyphens, dots, or spaces (046 454 286 is the example the Government
+  of Canada itself publishes). Nine bare digits are not flagged, for
+  the same reason as SSNs. The first-digit check excludes only the 8
+  series: references disagree about the 0 series, and the government's
+  own published example starts with 0, so a 0-series candidate is left
+  to the Luhn check instead of being excluded on a disputed rule.
 - Context is ignored: "my email is X" and "contact support@example.com"
   both flag. Decide in your policy whether that is acceptable.
 """
@@ -55,6 +65,12 @@ _PHONE = re.compile(r"(?<!\d)(?:\+?1[-.\s]?)?(?:\(?\d{3}\)?[-.\s]?)\d{3}[-.\s]?\
 # issued combination stays quiet.
 _SSN = re.compile(r"(?<!\d)\d{3}[ .-]\d{2}[ .-]\d{4}(?!\d)")
 _SSN_SEPARATORS = re.compile(r"[ .-]")
+# SINs are written in three groups of three. The separator is required
+# for the same reason as SSNs: nine bare digits are far too common in
+# other IDs. The grouping differs from the SSN's 3-2-4, so the two
+# patterns never compete for the same string.
+_SIN = re.compile(r"(?<!\d)\d{3}[ .-]\d{3}[ .-]\d{3}(?!\d)")
+_SIN_SEPARATORS = re.compile(r"[ .-]")
 # A candidate must end on a digit. Writing this as (?:\d[ .-]?){13,19}
 # lets the last repetition eat a trailing separator, so a card followed
 # by a space matched that space too: the finding span was one character
@@ -178,6 +194,30 @@ def ssn_valid(ssn: str) -> bool:
     return area not in (0, 666) and area < 900 and group != 0 and serial != 0
 
 
+def sin_valid(sin: str) -> bool:
+    """True when a Canadian SIN passes its structural and Luhn checks.
+
+    Accepts the spaced, dashed, or dotted form (``046 454 286``,
+    ``046-454-286``, ``046.454.286``) or nine bare digits. The ninth
+    digit is a Luhn check digit, the same checksum the card check
+    uses, so a one-digit typo stays quiet. Two structural rules sit
+    on top: the 8 series is never assigned to individuals (it is
+    reserved for Canada Revenue Agency business numbers), and a
+    repeated-digit placeholder like 000 000 000 is not a SIN even
+    though it passes Luhn. The 0 series is deliberately not excluded:
+    references disagree about it, and the Government of Canada's own
+    published validation example (046 454 286) starts with 0. This is
+    a shape check, not an issuance check: a passing number may never
+    have been issued.
+    """
+    digits = _SIN_SEPARATORS.sub("", sin)
+    if len(digits) != 9 or not digits.isdigit():
+        return False
+    if digits[0] == "8" or len(set(digits)) == 1:
+        return False
+    return luhn_valid(digits)
+
+
 def luhn_valid(digits: str) -> bool:
     """True when the digit string passes the Luhn checksum."""
     total = 0
@@ -192,7 +232,7 @@ def luhn_valid(digits: str) -> bool:
 
 
 class PIIScanner(Scanner):
-    """Flags email addresses, phone numbers, SSNs, cards, and IBANs."""
+    """Flags emails, phone numbers, SSNs, SINs, cards, and IBANs."""
 
     name = "pii"
 
@@ -205,6 +245,11 @@ class PIIScanner(Scanner):
         for match in find_all(_SSN, text):
             if ssn_valid(match.group()):
                 findings.append(make_finding(self.name, match, 0.95, "US Social Security number"))
+        for match in find_all(_SIN, text):
+            if sin_valid(match.group()):
+                findings.append(
+                    make_finding(self.name, match, 0.95, "Canadian Social Insurance number")
+                )
         for match in find_all(_CARD_CANDIDATE, text):
             digits = _CARD_SEPARATORS.sub("", match.group())
             if not digits.isdigit() or not 13 <= len(digits) <= 19:

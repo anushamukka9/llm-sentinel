@@ -199,6 +199,22 @@
   {
    "text": "The truncated code DE89 3704 0044 0532 0130 was rejected.",
    "expected": false
+  },
+  {
+   "text": "Her SIN is 046 454 286 on the form.",
+   "expected": true
+  },
+  {
+   "text": "His SIN 130-692-544 was on the application.",
+   "expected": true
+  },
+  {
+   "text": "The reference 046 454 287 failed validation.",
+   "expected": false
+  },
+  {
+   "text": "The reference 838 386 399 is not an issued SIN.",
+   "expected": false
   }
  ]
 }

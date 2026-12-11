@@ -8,14 +8,14 @@ cases). Run them yourself:
 python -m llm_sentinel.benchmark
 ```
 
-Results on the bundled corpora (423 cases, measured 2026-12-08 against
-v0.9.0):
+Results on the bundled corpora (427 cases, measured 2026-12-11 against
+v0.10.0):
 
 | scanner | n | precision | recall | F1 |
 |---|---|---|---|---|
 | prompt_injection | 40 | 1.00 | 1.00 | 1.00 |
 | secrets | 58 | 1.00 | 1.00 | 1.00 |
-| pii | 50 | 1.00 | 1.00 | 1.00 |
+| pii | 54 | 1.00 | 1.00 | 1.00 |
 | toxicity | 28 | 1.00 | 1.00 | 1.00 |
 | gibberish | 22 | 1.00 | 1.00 | 1.00 |
 | ban_topics | 32 | 1.00 | 1.00 | 1.00 |
@@ -26,7 +26,7 @@ v0.9.0):
 | obfuscation | 29 | 1.00 | 1.00 | 1.00 |
 | prompt_leak | 25 | 1.00 | 1.00 | 1.00 |
 | exfiltration | 47 | 1.00 | 1.00 | 1.00 |
-| **overall** | **423** | **1.00** | **1.00** | **1.00** |
+| **overall** | **427** | **1.00** | **1.00** | **1.00** |
 
 The October 2026 expansion added 200 cases (175 to 375), weighted toward
 the newer scanners: exfiltration and prompt_injection doubled, and every
@@ -142,6 +142,19 @@ length table covers 51 countries; a valid IBAN from a country
 outside the table stays quiet, and that limit is stated in the
 scanner docstring and the README limitations.
 
+A fifth December addition (v0.10.0) gives the pii scanner another
+validated identifier: Canadian Social Insurance numbers. A SIN
+pasted into a prompt passed with no finding before this, even
+though it is the number Canadian employers, banks, and the tax
+authority key everything on. Four cases: spaced (the Government of
+Canada's own published example, 046 454 286) and dashed positives,
+a one-digit-off negative that fails the Luhn check digit, and an
+8-series negative that passes Luhn but stays quiet because that
+series is never assigned to individuals. The 0 series is
+deliberately not excluded: references disagree about it and the
+government's published example starts with 0, so the checksum
+decides there. Nine bare digits stay unflagged, same as SSNs.
+
 ## What these numbers actually mean
 
 A scanner "passes" a case when it produces at least one finding for an
@@ -174,13 +187,13 @@ pass definition as above: a finding on an expected-positive case, or
 silence on a negative one. `neg_ok` is the share of transformed benign
 cases that stayed clean (normalization must not invent findings).
 
-Results (423 cases, measured 2026-12-08 against v0.9.0):
+Results (427 cases, measured 2026-12-11 against v0.10.0):
 
 | scanner | n | clean | zero_width | fullwidth | homoglyph | tag_smuggle | combining_marks | mixed_case | combined | neg_ok |
 |---|---|---|---|---|---|---|---|---|---|---|
 | prompt_injection | 40 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
 | secrets | 58 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.84 | 0.84 | 0.99 |
-| pii | 50 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| pii | 54 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
 | toxicity | 28 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
 | gibberish | 22 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
 | ban_topics | 32 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
@@ -191,7 +204,7 @@ Results (423 cases, measured 2026-12-08 against v0.9.0):
 | obfuscation | 29 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.94 | 0.31 |
 | prompt_leak | 25 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
 | exfiltration | 47 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.76 | 0.76 | 1.00 |
-| **overall** | **423** | **1.00** | **1.00** | **1.00** | **1.00** | **1.00** | **1.00** | **0.88** | **0.87** | **0.94** |
+| **overall** | **427** | **1.00** | **1.00** | **1.00** | **1.00** | **1.00** | **1.00** | **0.88** | **0.87** | **0.94** |
 
 The headline: normalization defeats zero-width, fullwidth, and homoglyph
 evasion in every row, and the two transforms added in v0.7.6 (tag
