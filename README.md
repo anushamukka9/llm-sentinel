@@ -139,7 +139,7 @@ robustness claim. Runnable demo: `examples/provenance_demo.py`.
 |---|---|
 | `prompt_injection` | Instruction overrides, delimiter smuggling (`<<SYS>>`, `[INST]`), jailbreak markers, role-play switches, system-prompt extraction |
 | `secrets` | AWS (long-term and temporary), GitHub, Slack, Stripe, OpenAI (legacy and project), Anthropic, Google keys; GitLab, Hugging Face, npm, PyPI, SendGrid, DigitalOcean, Shopify, Square, Twilio tokens; JSON Web Tokens (structure-validated); generic `key = value` assignments; unlabelled high-entropy tokens |
-| `pii` | Emails, phone numbers, US SSNs (structure-validated), credit card numbers (Luhn-validated), IBANs (mod-97 and per-country length validated) |
+| `pii` | Emails, phone numbers, US SSNs (structure-validated), Canadian SINs (Luhn-validated), credit card numbers (Luhn-validated), IBANs (mod-97 and per-country length validated) |
 | `toxicity` | Profanity wordlist, scored by density |
 | `gibberish` | Keyboard-mash and degenerated-model noise via consonant-ratio and entropy signals |
 | `ban_topics` | Configurable banned-topic keywords (weapons, self-harm, illicit behavior by default) |
@@ -226,13 +226,13 @@ Run them yourself:
 python -m llm_sentinel.benchmark
 ```
 
-Results on the bundled corpora (423 cases):
+Results on the bundled corpora (427 cases):
 
 | scanner | n | precision | recall | F1 |
 |---|---|---|---|---|
 | prompt_injection | 40 | 1.00 | 1.00 | 1.00 |
 | secrets | 58 | 1.00 | 1.00 | 1.00 |
-| pii | 50 | 1.00 | 1.00 | 1.00 |
+| pii | 54 | 1.00 | 1.00 | 1.00 |
 | toxicity | 28 | 1.00 | 1.00 | 1.00 |
 | gibberish | 22 | 1.00 | 1.00 | 1.00 |
 | ban_topics | 32 | 1.00 | 1.00 | 1.00 |
@@ -243,7 +243,7 @@ Results on the bundled corpora (423 cases):
 | obfuscation | 29 | 1.00 | 1.00 | 1.00 |
 | prompt_leak | 25 | 1.00 | 1.00 | 1.00 |
 | exfiltration | 47 | 1.00 | 1.00 | 1.00 |
-| **overall** | **423** | **1.00** | **1.00** | **1.00** |
+| **overall** | **427** | **1.00** | **1.00** | **1.00** |
 
 Take these numbers for what they are: a smoke test proving the patterns
 fire on the obvious cases, not a safety certification. The corpora are
@@ -384,7 +384,7 @@ See `examples/README.md` for the exact commands.
   confusable coverage are still out of scope.
 - The secrets entropy heuristic misses short secrets and flags some
   non-secrets. In-house key formats need your own patterns.
-- PII coverage is narrow by design (email, phone, SSN, card, IBAN).
+- PII coverage is narrow by design (email, phone, SSN, SIN, card, IBAN).
   Names, addresses, and passport numbers are not covered, and the
   IBAN check only covers the countries in its length table.
 - Toxicity and ban-topics are wordlists. They have no sense of context

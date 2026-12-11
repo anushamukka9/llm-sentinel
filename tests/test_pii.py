@@ -1,6 +1,6 @@
 """Tests for PIIScanner, incl. Luhn and SSN structural edge cases."""
 
-from llm_sentinel.scanners import PIIScanner, iban_valid, luhn_valid, ssn_valid
+from llm_sentinel.scanners import PIIScanner, iban_valid, luhn_valid, sin_valid, ssn_valid
 
 scanner = PIIScanner()
 
@@ -301,3 +301,69 @@ def test_iban_redaction_grouped_keeps_following_space():
     vault = Vault([PIIScanner()])
     result = vault.scan("Pay GB29 NWBK 6016 1331 9268 19 today", redact=True)
     assert result.redacted_text == "Pay [REDACTED:PII] today"
+
+
+def _sin_findings(text):
+    return [f for f in scanner.scan(text) if "Social Insurance" in f.message]
+
+
+def test_sin_spaced():
+    # 046 454 286 is the validation example the Government of Canada
+    # itself publishes; it has to flag.
+    findings = _sin_findings("Her SIN is 046 454 286 on the form.")
+    assert len(findings) == 1
+    assert findings[0].matched_text == "046 454 286"
+    assert findings[0].score >= 0.9
+
+
+def test_sin_dashed_and_dotted():
+    assert len(_sin_findings("His SIN 130-692-544 was on file.")) == 1
+    assert len(_sin_findings("His SIN 130.692.544 was on file.")) == 1
+
+
+def test_sin_span_ends_before_sentence_period():
+    findings = _sin_findings("Her SIN is 046 454 286.")
+    assert len(findings) == 1
+    assert findings[0].matched_text == "046 454 286"
+
+
+def test_sin_bad_checksum_not_flagged():
+    # One digit off the published example: the Luhn check digit fails,
+    # so the string is SIN-shaped but cannot be a real SIN.
+    assert _sin_findings("The reference 046 454 287 failed validation.") == []
+
+
+def test_sin_eight_series_not_flagged():
+    # 838 386 399 passes Luhn, but the 8 series is never assigned to
+    # individuals, so the structural rule keeps it quiet.
+    assert _sin_findings("The reference 838 386 399 is not a SIN.") == []
+
+
+def test_sin_repeated_digit_placeholder_not_flagged():
+    # 000 000 000 passes Luhn (the total is 0) but is a placeholder,
+    # not an issued number.
+    assert _sin_findings("The form shows 000 000 000 as a placeholder.") == []
+
+
+def test_sin_bare_digits_not_flagged():
+    # Nine bare digits share their shape with order and account
+    # numbers; the separator is required, same as for SSNs.
+    assert _sin_findings("The reference 046454286 has no separators.") == []
+
+
+def test_sin_function():
+    assert sin_valid("046 454 286")
+    assert sin_valid("130-692-544")
+    assert sin_valid("046454286")
+    assert not sin_valid("046 454 287")
+    assert not sin_valid("838 386 399")
+    assert not sin_valid("000 000 000")
+    assert not sin_valid("046 454 28")
+
+
+def test_sin_redaction_spaced_keeps_following_space():
+    from llm_sentinel import Vault
+
+    vault = Vault([PIIScanner()])
+    result = vault.scan("Her SIN is 046 454 286 on file", redact=True)
+    assert result.redacted_text == "Her SIN is [REDACTED:PII] on file"
