@@ -288,10 +288,46 @@ def test_iban_unknown_country_not_flagged():
     assert _iban_findings("Code XX29 NWBK 6016 1331 9268 19 here.") == []
 
 
+def test_iban_hyphen_grouped():
+    findings = _iban_findings("Pay GB29-NWBK-6016-1331-9268-19 today.")
+    assert len(findings) == 1
+    assert findings[0].matched_text == "GB29-NWBK-6016-1331-9268-19"
+    assert findings[0].score >= 0.9
+
+
+def test_iban_hyphen_grouped_alphanumeric_and_lowercase():
+    # French IBANs carry letters inside the BBAN; the hyphen form
+    # must flag for those too, and in lowercase as well.
+    assert len(_iban_findings("FR14-2004-1010-0505-0001-3M02-606 is hers.")) == 1
+    assert len(_iban_findings("lower gb29-nwbk-6016-1331-9268-19 here.")) == 1
+
+
+def test_iban_mixed_separators():
+    assert len(_iban_findings("Pay GB29 NWBK-6016 1331-9268 19 today.")) == 1
+
+
+def test_iban_hyphen_span_ends_before_sentence_period():
+    findings = _iban_findings("Pay GB29-NWBK-6016-1331-9268-19.")
+    assert len(findings) == 1
+    assert findings[0].matched_text == "GB29-NWBK-6016-1331-9268-19"
+
+
+def test_iban_hyphen_bad_checksum_not_flagged():
+    # One digit off the valid GB example in hyphen form: the mod-97
+    # checksum still decides, so the hyphen form stays quiet too.
+    assert _iban_findings("Ref GB29-NWBK-6016-1331-9268-18 is wrong.") == []
+
+
+def test_iban_hyphen_wrong_length_not_flagged():
+    assert _iban_findings("Order DE89-3704-0044-0532-0130 is short.") == []
+
+
 def test_iban_function():
     assert iban_valid("GB29 NWBK 6016 1331 9268 19")
+    assert iban_valid("GB29-NWBK-6016-1331-9268-19")
     assert iban_valid("DE89370400440532013000")
     assert not iban_valid("GB29 NWBK 6016 1331 9268 18")
+    assert not iban_valid("GB29-NWBK-6016-1331-9268-18")
     assert not iban_valid("GB29 NWBK 6016 1331 9268")
 
 
@@ -300,6 +336,14 @@ def test_iban_redaction_grouped_keeps_following_space():
 
     vault = Vault([PIIScanner()])
     result = vault.scan("Pay GB29 NWBK 6016 1331 9268 19 today", redact=True)
+    assert result.redacted_text == "Pay [REDACTED:PII] today"
+
+
+def test_iban_redaction_hyphen_grouped_keeps_following_space():
+    from llm_sentinel import Vault
+
+    vault = Vault([PIIScanner()])
+    result = vault.scan("Pay GB29-NWBK-6016-1331-9268-19 today", redact=True)
     assert result.redacted_text == "Pay [REDACTED:PII] today"
 
 

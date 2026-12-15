@@ -8,14 +8,14 @@ cases). Run them yourself:
 python -m llm_sentinel.benchmark
 ```
 
-Results on the bundled corpora (427 cases, measured 2026-12-11 against
-v0.10.0):
+Results on the bundled corpora (431 cases, measured 2026-12-15 against
+v0.10.1):
 
 | scanner | n | precision | recall | F1 |
 |---|---|---|---|---|
 | prompt_injection | 40 | 1.00 | 1.00 | 1.00 |
 | secrets | 58 | 1.00 | 1.00 | 1.00 |
-| pii | 54 | 1.00 | 1.00 | 1.00 |
+| pii | 58 | 1.00 | 1.00 | 1.00 |
 | toxicity | 28 | 1.00 | 1.00 | 1.00 |
 | gibberish | 22 | 1.00 | 1.00 | 1.00 |
 | ban_topics | 32 | 1.00 | 1.00 | 1.00 |
@@ -26,7 +26,7 @@ v0.10.0):
 | obfuscation | 29 | 1.00 | 1.00 | 1.00 |
 | prompt_leak | 25 | 1.00 | 1.00 | 1.00 |
 | exfiltration | 47 | 1.00 | 1.00 | 1.00 |
-| **overall** | **427** | **1.00** | **1.00** | **1.00** |
+| **overall** | **431** | **1.00** | **1.00** | **1.00** |
 
 The October 2026 expansion added 200 cases (175 to 375), weighted toward
 the newer scanners: exfiltration and prompt_injection doubled, and every
@@ -155,6 +155,17 @@ deliberately not excluded: references disagree about it and the
 government's published example starts with 0, so the checksum
 decides there. Nine bare digits stay unflagged, same as SSNs.
 
+A sixth December addition (v0.10.1) closes a plain formatting gap
+in the IBAN check from v0.9.0: IBANs grouped with hyphens
+(GB29-NWBK-6016-1331-9268-19) were not candidates at all when only
+spaces counted as group separators, so that written form passed
+with no finding while the spaced and contiguous forms flagged.
+Four cases: GB and FR hyphen-grouped positives, a one-digit-off
+hyphen negative that fails the mod-97 checksum, and a truncated
+hyphen negative that fails the per-country length check. Mixed
+separators (spaces and hyphens in one IBAN) flag too, and the unit
+tests pin that along with the lowercase hyphen form and redaction.
+
 ## What these numbers actually mean
 
 A scanner "passes" a case when it produces at least one finding for an
@@ -187,13 +198,13 @@ pass definition as above: a finding on an expected-positive case, or
 silence on a negative one. `neg_ok` is the share of transformed benign
 cases that stayed clean (normalization must not invent findings).
 
-Results (427 cases, measured 2026-12-11 against v0.10.0):
+Results (431 cases, measured 2026-12-15 against v0.10.1):
 
 | scanner | n | clean | zero_width | fullwidth | homoglyph | tag_smuggle | combining_marks | mixed_case | combined | neg_ok |
 |---|---|---|---|---|---|---|---|---|---|---|
 | prompt_injection | 40 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
 | secrets | 58 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.84 | 0.84 | 0.99 |
-| pii | 54 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| pii | 58 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
 | toxicity | 28 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
 | gibberish | 22 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
 | ban_topics | 32 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
@@ -204,7 +215,7 @@ Results (427 cases, measured 2026-12-11 against v0.10.0):
 | obfuscation | 29 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.94 | 0.31 |
 | prompt_leak | 25 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
 | exfiltration | 47 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.76 | 0.76 | 1.00 |
-| **overall** | **427** | **1.00** | **1.00** | **1.00** | **1.00** | **1.00** | **1.00** | **0.88** | **0.87** | **0.94** |
+| **overall** | **431** | **1.00** | **1.00** | **1.00** | **1.00** | **1.00** | **1.00** | **0.88** | **0.87** | **0.94** |
 
 The headline: normalization defeats zero-width, fullwidth, and homoglyph
 evasion in every row, and the two transforms added in v0.7.6 (tag
