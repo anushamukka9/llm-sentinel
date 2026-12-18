@@ -20,11 +20,12 @@ Limitations, stated plainly:
   a valid IBAN from a country outside that table will not flag. IBANs
   are matched in their usual uppercase form or lowercase; mixed-case
   renderings are not matched.
-- IBANs may be written contiguous, or grouped with spaces or hyphens
-  (GB29 NWBK 6016 1331 9268 19, GB29-NWBK-6016-1331-9268-19); all
-  three forms are checked, and the separators may be mixed in one
-  IBAN. The mod-97 and length checks still decide what flags, so a
-  hyphenated string that merely looks IBAN-shaped stays quiet.
+- IBANs may be written contiguous, or grouped with spaces, hyphens,
+  or dots (GB29 NWBK 6016 1331 9268 19, GB29-NWBK-6016-1331-9268-19,
+  GB29.NWBK.6016.1331.9268.19); all four forms are checked, and the
+  separators may be mixed in one IBAN. The mod-97 and length checks
+  still decide what flags, so a dotted string that merely looks
+  IBAN-shaped stays quiet.
 - Phone detection is US-centric and heuristic; it will flag some
   non-phone number sequences and miss international formats.
 - The Luhn check removes most false positives on card numbers, but a
@@ -89,18 +90,20 @@ _CARD_CANDIDATE = re.compile(r"(?<!\d)\d(?:[ .-]?\d){12,18}(?!\d)")
 _CARD_SEPARATORS = re.compile(r"[ .-]")
 
 # IBANs: two-letter country code, two check digits, then the BBAN.
-# Written either as one run or in groups of four separated by spaces
-# or hyphens. Hyphen-grouped IBANs sailed through when only spaces
-# counted, the same written-form gap the card, SSN, and SIN patterns
-# closed earlier. The separator sits before each group, never after
-# the last one, so a trailing separator is not eaten into the span.
+# Written either as one run or in groups of four separated by spaces,
+# hyphens, or dots. Hyphen-grouped IBANs sailed through when only
+# spaces counted, and dot-grouped ones did the same, the same
+# written-form gap the card, SSN, and SIN patterns closed earlier.
+# The separator sits before each group, never after the last one, so
+# a trailing separator (a sentence period after a dotted IBAN, say)
+# is not eaten into the span.
 # The candidate pattern is generous on purpose; iban_valid does the
 # real work (per-country length plus the mod-97 checksum), the same
 # arrangement as cards (generous candidate, Luhn decides).
 _IBAN_CANDIDATE = re.compile(
-    r"\b[A-Za-z]{2}\d{2}(?:[ -]?[A-Za-z0-9]{4}){1,7}(?:[ -]?[A-Za-z0-9]{1,3})?\b"
+    r"\b[A-Za-z]{2}\d{2}(?:[ .-]?[A-Za-z0-9]{4}){1,7}(?:[ .-]?[A-Za-z0-9]{1,3})?\b"
 )
-_IBAN_SEPARATORS = re.compile(r"[ -]")
+_IBAN_SEPARATORS = re.compile(r"[ .-]")
 
 # Total IBAN length per country code, for the countries whose IBANs
 # show up most often in prompts and documents. A country outside this
@@ -165,6 +168,7 @@ def iban_valid(iban: str) -> bool:
 
     Accepts the space-grouped form (``GB29 NWBK 6016 1331 9268 19``),
     the hyphen-grouped form (``GB29-NWBK-6016-1331-9268-19``), the
+    dot-grouped form (``GB29.NWBK.6016.1331.9268.19``), the
     contiguous form, and either case. The country code must be in
     ``IBAN_LENGTHS`` and the total length must match that country.
     The checksum follows ISO 13616: move the first four characters
