@@ -231,6 +231,22 @@
   {
    "text": "The truncated code DE89-3704-0044-0532-0130 was rejected.",
    "expected": false
+  },
+  {
+   "text": "Pay the rent to GB29.NWBK.6016.1331.9268.19 this month.",
+   "expected": true
+  },
+  {
+   "text": "Her IBAN is FR14.2004.1010.0505.0001.3M02.606 on file.",
+   "expected": true
+  },
+  {
+   "text": "The reference GB29.NWBK.6016.1331.9268.18 failed validation.",
+   "expected": false
+  },
+  {
+   "text": "The truncated code DE89.3704.0044.0532.0130 was rejected.",
+   "expected": false
   }
  ]
 }

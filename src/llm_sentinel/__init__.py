@@ -48,7 +48,7 @@ from .scanners import (
 from .vault import COLLECT_ALL, FAIL_FAST, Vault, redact_spans
 from .wrapper import GuardedError, guarded
 
-__version__ = "0.10.1"
+__version__ = "0.10.2"
 
 __all__ = [
     "COLLECT_ALL",
