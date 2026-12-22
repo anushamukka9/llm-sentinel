@@ -1,6 +1,13 @@
 """Tests for PIIScanner, incl. Luhn and SSN structural edge cases."""
 
-from llm_sentinel.scanners import PIIScanner, iban_valid, luhn_valid, sin_valid, ssn_valid
+from llm_sentinel.scanners import (
+    PIIScanner,
+    aadhaar_valid,
+    iban_valid,
+    luhn_valid,
+    sin_valid,
+    ssn_valid,
+)
 
 scanner = PIIScanner()
 
@@ -459,3 +466,70 @@ def test_sin_redaction_spaced_keeps_following_space():
     vault = Vault([PIIScanner()])
     result = vault.scan("Her SIN is 046 454 286 on file", redact=True)
     assert result.redacted_text == "Her SIN is [REDACTED:PII] on file"
+
+
+def _aadhaar_findings(text):
+    return [f for f in scanner.scan(text) if "Aadhaar" in f.message]
+
+
+def test_aadhaar_spaced():
+    findings = _aadhaar_findings("His Aadhaar is 2345 6789 0124 on file.")
+    assert len(findings) == 1
+    assert findings[0].matched_text == "2345 6789 0124"
+    assert findings[0].score >= 0.9
+
+
+def test_aadhaar_hyphen_and_dot_grouped():
+    assert len(_aadhaar_findings("Her Aadhaar 9876-5432-1096 was on file.")) == 1
+    assert len(_aadhaar_findings("Her Aadhaar 2345.6789.0124 was on file.")) == 1
+
+
+def test_aadhaar_mixed_separators():
+    assert len(_aadhaar_findings("His Aadhaar is 2345 6789-0124 on file.")) == 1
+
+
+def test_aadhaar_span_ends_before_sentence_period():
+    findings = _aadhaar_findings("His Aadhaar is 2345.6789.0124.")
+    assert len(findings) == 1
+    assert findings[0].matched_text == "2345.6789.0124"
+
+
+def test_aadhaar_bad_checksum_not_flagged():
+    # One digit off a valid number: the Verhoeff check digit fails,
+    # so the string is Aadhaar-shaped but cannot be a real Aadhaar.
+    assert _aadhaar_findings("The reference 2345 6789 0123 failed validation.") == []
+
+
+def test_aadhaar_transposition_not_flagged():
+    # Verhoeff catches adjacent transpositions that Luhn misses:
+    # swapping the last two digits of a valid number breaks it.
+    assert _aadhaar_findings("The reference 2345 6789 0142 failed validation.") == []
+
+
+def test_aadhaar_leading_one_not_flagged():
+    # 1234 5678 9010 passes Verhoeff, but UIDAI never issues a number
+    # starting with 0 or 1, so the structural rule keeps it quiet.
+    assert _aadhaar_findings("The reference 1234 5678 9010 is not an Aadhaar.") == []
+
+
+def test_aadhaar_bare_digits_not_flagged():
+    # Twelve bare digits share their shape with order and tracking
+    # numbers; the separator is required, same as for SSNs and SINs.
+    assert _aadhaar_findings("The reference 234567890124 has no separators.") == []
+
+
+def test_aadhaar_function():
+    assert aadhaar_valid("2345 6789 0124")
+    assert aadhaar_valid("9876-5432-1096")
+    assert aadhaar_valid("234567890124")
+    assert not aadhaar_valid("2345 6789 0123")
+    assert not aadhaar_valid("1234 5678 9010")
+    assert not aadhaar_valid("2345 6789 012")
+
+
+def test_aadhaar_redaction_keeps_following_space():
+    from llm_sentinel import Vault
+
+    vault = Vault([PIIScanner()])
+    result = vault.scan("His Aadhaar is 2345 6789 0124 on file", redact=True)
+    assert result.redacted_text == "His Aadhaar is [REDACTED:PII] on file"
