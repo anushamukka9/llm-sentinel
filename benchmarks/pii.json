@@ -247,6 +247,22 @@
   {
    "text": "The truncated code DE89.3704.0044.0532.0130 was rejected.",
    "expected": false
+  },
+  {
+   "text": "His Aadhaar is 2345 6789 0124 on file.",
+   "expected": true
+  },
+  {
+   "text": "Her Aadhaar 9876-5432-1096 was pasted in the chat.",
+   "expected": true
+  },
+  {
+   "text": "The reference 2345 6789 0123 failed validation.",
+   "expected": false
+  },
+  {
+   "text": "The reference 1234 5678 9010 is not an Aadhaar.",
+   "expected": false
   }
  ]
 }

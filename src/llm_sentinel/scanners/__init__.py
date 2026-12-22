@@ -5,7 +5,15 @@ from .code_execution import CodeExecutionScanner
 from .exfiltration import ExfiltrationScanner
 from .gibberish import GibberishScanner
 from .obfuscation import ObfuscationScanner
-from .pii import IBAN_LENGTHS, PIIScanner, iban_valid, luhn_valid, sin_valid, ssn_valid
+from .pii import (
+    IBAN_LENGTHS,
+    PIIScanner,
+    aadhaar_valid,
+    iban_valid,
+    luhn_valid,
+    sin_valid,
+    ssn_valid,
+)
 from .prompt_injection import PromptInjectionScanner
 from .prompt_leak import PromptLeakScanner
 from .regex_scan import RegexScanner
@@ -30,6 +38,7 @@ __all__ = [
     "ToxicityScanner",
     "URLAllowlistScanner",
     "IBAN_LENGTHS",
+    "aadhaar_valid",
     "estimate_tokens",
     "iban_valid",
     "jwt_valid",

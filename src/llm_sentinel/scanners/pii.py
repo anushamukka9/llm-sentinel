@@ -2,18 +2,23 @@
 
 Detects common personally identifying information: email addresses, phone
 numbers, US Social Security numbers, Canadian Social Insurance numbers,
-credit card numbers, and IBANs (international bank account numbers). Card
+credit card numbers, IBANs (international bank account numbers), and
+Indian Aadhaar numbers. Card
 numbers are validated with the Luhn check so random 16-digit strings do
 not flag, SSNs are validated against the Social Security Administration's
 structural rules so combinations the SSA never issues do not flag either,
 SINs are validated with the same Luhn check plus the one structural rule
 that is not in dispute (the 8 series is never assigned to individuals),
-and IBANs are validated with the mod-97 checksum plus the per-country
+IBANs are validated with the mod-97 checksum plus the per-country
 length table, so an IBAN-shaped string with a bad checksum or a wrong
-length stays quiet.
+length stays quiet, and Aadhaar numbers are validated with the Verhoeff
+checksum UIDAI builds into every number plus its first-digit rule
+(an Aadhaar number never starts with 0 or 1), so a 12-digit string
+that fails either check stays quiet.
 
 Limitations, stated plainly:
-- Coverage is deliberately narrow (email, phone, SSN, SIN, card, IBAN). Names,
+- Coverage is deliberately narrow (email, phone, SSN, SIN, card, IBAN,
+  Aadhaar). Names,
   addresses, dates of birth, and passport numbers are not covered. This
   is not a general PII solution.
 - The IBAN length table covers the countries listed in ``IBAN_LENGTHS``;
@@ -50,6 +55,12 @@ Limitations, stated plainly:
   series: references disagree about the 0 series, and the government's
   own published example starts with 0, so a 0-series candidate is left
   to the Luhn check instead of being excluded on a disputed rule.
+- Aadhaar numbers are matched only in their grouped written form
+  (three groups of four digits separated by spaces, hyphens, or dots,
+  separators may be mixed). Twelve bare digits are not flagged: order
+  numbers, tracking numbers, and plenty of other IDs share that shape,
+  and flagging all of them would bury the real findings. That is the
+  same written-form rule SSNs and SINs follow.
 - Context is ignored: "my email is X" and "contact support@example.com"
   both flag. Decide in your policy whether that is acceptable.
 """
@@ -104,6 +115,41 @@ _IBAN_CANDIDATE = re.compile(
     r"\b[A-Za-z]{2}\d{2}(?:[ .-]?[A-Za-z0-9]{4}){1,7}(?:[ .-]?[A-Za-z0-9]{1,3})?\b"
 )
 _IBAN_SEPARATORS = re.compile(r"[ .-]")
+
+# Aadhaar numbers are 12 digits, written in three groups of four. The
+# separator is required, for the same reason as SSNs and SINs: twelve
+# bare digits are far too common in other IDs. The candidate pattern
+# is generous; aadhaar_valid does the real work (the Verhoeff
+# checksum plus the first-digit rule), the same arrangement as cards.
+_AADHAAR = re.compile(r"(?<!\d)\d{4}[ .-]\d{4}[ .-]\d{4}(?!\d)")
+_AADHAAR_SEPARATORS = re.compile(r"[ .-]")
+
+# Verhoeff checksum tables (multiplication, permutation, inverse).
+# UIDAI chose Verhoeff over Luhn for Aadhaar because it catches every
+# single-digit error and every adjacent transposition, where Luhn
+# misses some transpositions.
+_VERHOEFF_D = (
+    (0, 1, 2, 3, 4, 5, 6, 7, 8, 9),
+    (1, 2, 3, 4, 0, 6, 7, 8, 9, 5),
+    (2, 3, 4, 0, 1, 7, 8, 9, 5, 6),
+    (3, 4, 0, 1, 2, 8, 9, 5, 6, 7),
+    (4, 0, 1, 2, 3, 9, 5, 6, 7, 8),
+    (5, 9, 8, 7, 6, 0, 4, 3, 2, 1),
+    (6, 5, 9, 8, 7, 1, 0, 4, 3, 2),
+    (7, 6, 5, 9, 8, 2, 1, 0, 4, 3),
+    (8, 7, 6, 5, 9, 3, 2, 1, 0, 4),
+    (9, 8, 7, 6, 5, 4, 3, 2, 1, 0),
+)
+_VERHOEFF_P = (
+    (0, 1, 2, 3, 4, 5, 6, 7, 8, 9),
+    (1, 5, 7, 6, 2, 8, 3, 0, 9, 4),
+    (5, 8, 0, 3, 7, 9, 6, 1, 4, 2),
+    (8, 9, 1, 6, 0, 4, 3, 5, 2, 7),
+    (9, 4, 5, 3, 1, 2, 6, 8, 7, 0),
+    (4, 2, 8, 6, 5, 7, 3, 9, 0, 1),
+    (2, 7, 9, 3, 8, 0, 6, 4, 1, 5),
+    (7, 0, 4, 6, 9, 1, 3, 2, 5, 8),
+)
 
 # Total IBAN length per country code, for the countries whose IBANs
 # show up most often in prompts and documents. A country outside this
@@ -191,6 +237,29 @@ def iban_valid(iban: str) -> bool:
     return remainder == 1
 
 
+def aadhaar_valid(aadhaar: str) -> bool:
+    """True when an Aadhaar number passes its structural and Verhoeff checks.
+
+    Accepts the spaced, hyphen-grouped, or dot-grouped form
+    (``2345 6789 0124``, ``2345-6789-0124``, ``2345.6789.0124``) or
+    twelve bare digits. Two checks decide: the first digit must be
+    2-9 (UIDAI never issues a number starting with 0 or 1), and the
+    twelfth digit is a Verhoeff check digit over the first eleven,
+    so a one-digit typo or an adjacent transposition stays quiet.
+    This is a shape check, not an issuance check: a passing number
+    may never have been issued.
+    """
+    digits = _AADHAAR_SEPARATORS.sub("", aadhaar)
+    if len(digits) != 12 or not digits.isdigit():
+        return False
+    if digits[0] in "01":
+        return False
+    check = 0
+    for i, ch in enumerate(reversed(digits)):
+        check = _VERHOEFF_D[check][_VERHOEFF_P[i % 8][ord(ch) - 48]]
+    return check == 0
+
+
 def ssn_valid(ssn: str) -> bool:
     """True when an SSN passes the SSA structural validity rules.
 
@@ -247,7 +316,7 @@ def luhn_valid(digits: str) -> bool:
 
 
 class PIIScanner(Scanner):
-    """Flags emails, phone numbers, SSNs, SINs, cards, and IBANs."""
+    """Flags emails, phone numbers, SSNs, SINs, cards, IBANs, and Aadhaar numbers."""
 
     name = "pii"
 
@@ -277,5 +346,12 @@ class PIIScanner(Scanner):
             if iban_valid(match.group()):
                 findings.append(
                     make_finding(self.name, match, 0.95, "IBAN (mod-97-valid bank account number)")
+                )
+        for match in find_all(_AADHAAR, text):
+            if aadhaar_valid(match.group()):
+                findings.append(
+                    make_finding(
+                        self.name, match, 0.95, "Aadhaar number (Verhoeff-valid Indian ID number)"
+                    )
                 )
         return findings
