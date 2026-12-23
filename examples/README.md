@@ -1,8 +1,28 @@
 # Examples
 
-Seven small, runnable programs showing llm-sentinel doing its job in
+Eight small, runnable programs showing llm-sentinel doing its job in
 real setups. Each one is self-contained: copy it into your project and
-adapt it. All seven run with no API keys and no network calls.
+adapt it. All eight run with no API keys and no network calls.
+
+## transcript_scan.py
+
+The fastest way to see the whole library at once. It scans a complete
+agent transcript (system prompt, user request, tool output, and the
+final assistant answer) end to end: the input side runs with
+provenance labels, so an instruction hiding in tool output is named
+as a boundary crossing, and the answer runs through the output-side
+scanners, so private data in the reply is caught and shown redacted.
+Exits 1 when anything is blocked.
+
+```bash
+python examples/transcript_scan.py
+python examples/transcript_scan.py path/to/your_transcript.txt
+```
+
+Expected output on the bundled `sample_transcript.txt`: the tool
+output is blocked with a `tool_output -> instruction` crossing, the
+assistant answer is blocked for the email address and card number it
+spills, a redacted answer is printed, and the verdict is BLOCKED.
 
 ## fastapi_app.py
 

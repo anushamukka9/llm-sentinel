@@ -21,11 +21,23 @@ behavior you can read in the source.
 Migrating off llm-guard? See [the migration guide](docs/migrating-from-llm-guard.md)
 for a scanner-by-scanner mapping, including what is and is not covered.
 
-## Quickstart
+## Quickstart (60 seconds)
+
+One command installs it:
 
 ```bash
-pip install llm-sentinel
+pip install "git+https://github.com/anushamukka9/llm-sentinel.git"
 ```
+
+Honest note on the install: the package is PyPI-ready (the release
+workflow builds the sdist and wheel and checks them with twine, and
+this quickstart is verified from a clean environment against the
+built wheel), but the one-time PyPI trusted-publisher registration
+is still pending on my side, so the GitHub install above is the one
+that works today. I would rather tell you that here than have
+`pip install llm-sentinel` fail on you.
+
+Then scan something:
 
 ```python
 from llm_sentinel import Vault, default_scanners
@@ -39,6 +51,21 @@ if result.blocked:
 # Or get a redacted copy instead of a yes/no answer:
 safe = vault.scan(text, redact=True).redacted_text
 ```
+
+Or skip the code entirely and scan a whole agent transcript, system
+prompt to final answer, with one command from a checkout:
+
+```bash
+python examples/transcript_scan.py
+```
+
+That runs `examples/sample_transcript.txt`, a short support-agent run
+where the tool output hides an instruction and the final answer
+spills customer payment details. The report names the boundary
+crossing in the tool output, blocks the answer, shows the redacted
+version, and exits 1. Point it at your own transcript file (SYSTEM,
+USER, TOOL, and ASSISTANT blocks, same shape as the sample) and it
+does the same for yours.
 
 Compose your own policy with per-scanner thresholds:
 
