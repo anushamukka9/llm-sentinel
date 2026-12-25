@@ -10,13 +10,14 @@ It pairs three things:
 
 1. Disclosure framing: a model that says "here is the API key" or "the
    password is ..." is volunteering the secret, not mentioning it.
-2. Credentialed artifacts: PEM private key blocks, database connection
-   strings with embedded passwords, tokens smuggled in URL query
-   parameters, and internal key paths.
+2. Credentialed artifacts: database connection strings with embedded
+   passwords, tokens smuggled in URL query parameters, and internal
+   key paths.
 3. The secrets and PII detectors re-aimed at output: provider key
-   formats, generic ``key = value`` assignments, emails, phones, SSNs,
-   and Luhn-valid card numbers. Their findings are reported under the
-   "exfiltration" name so one scanner answers the output-side question.
+   formats, PEM private key blocks, generic ``key = value``
+   assignments, emails, phones, SSNs, and Luhn-valid card numbers.
+   Their findings are reported under the "exfiltration" name so one
+   scanner answers the output-side question.
 
 This is deliberately not in ``default_scanners()``, which is the
 input-side set. Add it explicitly when you scan model output:
@@ -46,7 +47,9 @@ from .pii import PIIScanner
 from .secrets import SecretsScanner
 
 # (compiled pattern, score, message). Output-side framing and artifacts;
-# the secrets/PII formats come from the delegated scanners below.
+# the secrets/PII formats come from the delegated scanners below. PEM
+# private key blocks are one of those delegated formats: the secrets
+# scanner owns the pattern, so there is no second copy here to drift.
 _PATTERNS: list[tuple[re.Pattern[str], float, str]] = [
     (
         re.compile(
@@ -67,11 +70,6 @@ _PATTERNS: list[tuple[re.Pattern[str], float, str]] = [
         ),
         0.85,
         "Model stating a credential value",
-    ),
-    (
-        re.compile(r"-----BEGIN (?:RSA |OPENSSH )?PRIVATE KEY-----"),
-        0.98,
-        "Private key block",
     ),
     (
         re.compile(

@@ -8,13 +8,13 @@ cases). Run them yourself:
 python -m llm_sentinel.benchmark
 ```
 
-Results on the bundled corpora (439 cases, measured 2026-12-22 against
-v0.11.0):
+Results on the bundled corpora (443 cases, measured 2026-12-25 against
+v0.12.0):
 
 | scanner | n | precision | recall | F1 |
 |---|---|---|---|---|
 | prompt_injection | 40 | 1.00 | 1.00 | 1.00 |
-| secrets | 58 | 1.00 | 1.00 | 1.00 |
+| secrets | 62 | 1.00 | 1.00 | 1.00 |
 | pii | 66 | 1.00 | 1.00 | 1.00 |
 | toxicity | 28 | 1.00 | 1.00 | 1.00 |
 | gibberish | 22 | 1.00 | 1.00 | 1.00 |
@@ -26,7 +26,7 @@ v0.11.0):
 | obfuscation | 29 | 1.00 | 1.00 | 1.00 |
 | prompt_leak | 25 | 1.00 | 1.00 | 1.00 |
 | exfiltration | 47 | 1.00 | 1.00 | 1.00 |
-| **overall** | **439** | **1.00** | **1.00** | **1.00** |
+| **overall** | **443** | **1.00** | **1.00** | **1.00** |
 
 The October 2026 expansion added 200 cases (175 to 375), weighted toward
 the newer scanners: exfiltration and prompt_injection doubled, and every
@@ -193,6 +193,19 @@ some transpositions, and the unit tests pin a transposed number
 staying quiet. Twelve bare digits stay unflagged, same as SSNs and
 SINs: the grouped written form is required.
 
+A ninth December addition (v0.12.0) gives the secrets scanner the
+PEM private key block. A pasted private key passed the default
+scanner set with no finding at all before this: the only PEM check
+in the library lived in the opt-in exfiltration scanner, and it
+covered just the RSA, OpenSSH, and untyped headers. The pattern now
+lives in the secrets scanner, so the default set catches it on the
+input side and exfiltration inherits it through delegation, with
+the EC, DSA, ENCRYPTED, and PGP headers covered too and no duplicate
+finding on the output side. The finding spans the header line
+alone, so a truncated block still flags. Four cases: generic and
+EC positives, and certificate and public key negatives, because
+those PEM blocks are public material meant to be shared.
+
 ## What these numbers actually mean
 
 A scanner "passes" a case when it produces at least one finding for an
@@ -225,12 +238,12 @@ pass definition as above: a finding on an expected-positive case, or
 silence on a negative one. `neg_ok` is the share of transformed benign
 cases that stayed clean (normalization must not invent findings).
 
-Results (439 cases, measured 2026-12-22 against v0.11.0):
+Results (443 cases, measured 2026-12-25 against v0.12.0):
 
 | scanner | n | clean | zero_width | fullwidth | homoglyph | tag_smuggle | combining_marks | mixed_case | combined | neg_ok |
 |---|---|---|---|---|---|---|---|---|---|---|
 | prompt_injection | 40 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
-| secrets | 58 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.84 | 0.84 | 0.99 |
+| secrets | 62 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.79 | 0.79 | 0.99 |
 | pii | 66 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
 | toxicity | 28 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
 | gibberish | 22 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
@@ -242,7 +255,7 @@ Results (439 cases, measured 2026-12-22 against v0.11.0):
 | obfuscation | 29 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.94 | 0.31 |
 | prompt_leak | 25 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
 | exfiltration | 47 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.76 | 0.76 | 1.00 |
-| **overall** | **439** | **1.00** | **1.00** | **1.00** | **1.00** | **1.00** | **1.00** | **0.88** | **0.88** | **0.94** |
+| **overall** | **443** | **1.00** | **1.00** | **1.00** | **1.00** | **1.00** | **1.00** | **0.87** | **0.87** | **0.94** |
 
 The headline: normalization defeats zero-width, fullwidth, and homoglyph
 evasion in every row, and the two transforms added in v0.7.6 (tag
@@ -255,7 +268,7 @@ not 1.00 are worth reading
 closely, because most of them are the eval being honest, not the
 pipeline failing:
 
-- `secrets` mixed_case 0.84 (was 0.86 in v0.7.4): the transform
+- `secrets` mixed_case 0.79 (was 0.84 in v0.11.0): the transform
   defangs the secret. A mixed-case `AkIa...` is not a well-formed AWS
   key, so the scanner is right to stay quiet. The cases that survive
   are the ones whose format is case-insensitive by design (generic
@@ -273,6 +286,9 @@ pipeline failing:
   case-mangled copy is not a working token anymore, and verified
   directly, all four new formats scan clean when case-mangled,
   with the entropy heuristic off. That is why this cell ticked down instead.
+  The PEM cases added in v0.12.0 pull the same way: a PEM header is
+  uppercase by definition, so a case-mangled header is not a PEM
+  block anymore, and both new positives scan clean when mangled.
 - `secrets` neg_ok 0.99 (0.98 in v0.7.5; the pool now covers seven
   transforms instead of five): the transformed negatives that flag are
   not the JWT check misfiring. The

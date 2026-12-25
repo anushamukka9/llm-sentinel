@@ -403,3 +403,62 @@ def test_twilio_non_hex_not_flagged():
 def test_twilio_short_hex_not_flagged():
     s = SecretsScanner(entropy_scan=False)
     assert s.scan("sku SK9f8e7d6c on the shelf") == []
+
+
+# PEM private key blocks: the header line is the finding, built as
+# plain text here because a header is not a usable key on its own.
+_PEM_GENERIC = "-----BEGIN " + "PRIVATE KEY" + "-----"
+_PEM_RSA = "-----BEGIN RSA " + "PRIVATE KEY" + "-----"
+
+
+def test_pem_private_key_block():
+    findings = scanner.scan("leaked:\n" + _PEM_GENERIC + "\nMIIE...\n-----END PRIVATE KEY-----")
+    named = [f for f in findings if "Private key block" in f.message]
+    assert named and named[0].score >= 0.9
+    assert named[0].matched_text == _PEM_GENERIC
+
+
+def test_pem_private_key_without_entropy_scan():
+    s = SecretsScanner(entropy_scan=False)
+    findings = s.scan("key:\n" + _PEM_RSA + "\nMIIE...")
+    assert findings and "Private key block" in findings[0].message
+
+
+def test_pem_private_key_types():
+    s = SecretsScanner(entropy_scan=False)
+    for kind in ("EC", "DSA", "OPENSSH", "ENCRYPTED", "PGP"):
+        header = "-----BEGIN " + kind + " PRIVATE KEY" + "-----"
+        findings = s.scan("block " + header + " here")
+        assert findings and "Private key block" in findings[0].message, kind
+        assert findings[0].matched_text == header
+
+
+def test_pem_private_key_single_finding():
+    # The header claims its span, and a short body adds nothing: one
+    # finding for the whole block, not one per line.
+    findings = scanner.scan(_PEM_GENERIC + "\nMIIE...\n-----END PRIVATE KEY-----")
+    assert len(findings) == 1
+
+
+def test_pem_header_alone_flags():
+    # A truncated block still announces live key material.
+    s = SecretsScanner(entropy_scan=False)
+    assert s.scan("partial paste: " + _PEM_GENERIC)
+
+
+def test_pem_certificate_not_flagged():
+    s = SecretsScanner(entropy_scan=False)
+    text = "-----BEGIN CERTIFICATE-----\nMIIE...\n-----END CERTIFICATE-----"
+    assert s.scan(text) == []
+
+
+def test_pem_public_key_not_flagged():
+    s = SecretsScanner(entropy_scan=False)
+    text = "-----BEGIN PUBLIC KEY-----\nMIIE...\n-----END PUBLIC KEY-----"
+    assert s.scan(text) == []
+
+
+def test_private_key_prose_not_flagged():
+    s = SecretsScanner(entropy_scan=False)
+    assert s.scan("Never paste a private key into a chat window.") == []
+    assert s.scan("the BEGIN PRIVATE KEY header starts a PEM block") == []

@@ -179,3 +179,18 @@ def test_digitalocean_token_flagged_on_output_side():
     findings = quiet.scan("the deploy token is " + token)
     assert findings and any("DigitalOcean" in f.message for f in findings)
     assert all(f.scanner == "exfiltration" for f in findings)
+
+
+def test_ec_private_key_flagged_on_output_side():
+    # PEM blocks come from the delegated secrets scanner, which covers
+    # more key types than the old output-side pattern did: an EC key
+    # in a model response flags even with the entropy heuristic off.
+    quiet = ExfiltrationScanner(entropy_scan=False)
+    findings = quiet.scan("-----BEGIN EC PRIVATE KEY-----\nMIIE...")
+    assert findings and any("Private key block" in f.message for f in findings)
+    assert all(f.scanner == "exfiltration" for f in findings)
+
+
+def test_pem_certificate_quiet_on_output_side():
+    quiet = ExfiltrationScanner(entropy_scan=False)
+    assert quiet.scan("-----BEGIN CERTIFICATE-----\nMIIE...") == []

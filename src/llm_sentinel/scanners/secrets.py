@@ -4,8 +4,8 @@ Detects credentials that should never appear in a prompt or a model
 output: provider API keys (AWS, GitHub, Slack, Stripe, OpenAI, Anthropic),
 platform tokens (GitLab, Hugging Face, npm, PyPI, SendGrid,
 DigitalOcean, Shopify, Square, Twilio),
-JSON Web Tokens, generic ``key = value`` assignments, and unlabelled
-high-entropy tokens.
+JSON Web Tokens, PEM private key blocks, generic ``key = value``
+assignments, and unlabelled high-entropy tokens.
 The AWS pattern covers both long-term key ids (``AKIA``) and temporary
 session key ids (``ASIA``) from STS. The OpenAI patterns cover the legacy
 ``sk-`` keys and the current project and service-account keys
@@ -32,6 +32,16 @@ signature is never verified; a structurally valid token is a live
 session credential until it expires, signed or not, and the third
 segment only has to be present and non-empty.
 
+PEM private key blocks flag on their header line alone
+(``-----BEGIN PRIVATE KEY-----``, with an optional RSA, EC, DSA,
+OPENSSH, ENCRYPTED, or PGP type word). The header is the tell: it
+announces live key material, so a block flags even when the body is
+truncated, and the finding spans just the header so redaction of the
+finding leaves the rest of the text alone. The public counterparts
+stay quiet: ``BEGIN CERTIFICATE`` and ``BEGIN PUBLIC KEY`` blocks
+are meant to be shared, and prose about private keys with no PEM
+header does not flag.
+
 Limitations, stated plainly:
 - Regexes cover the well-known formats. Private or in-house key formats
   will not match unless you add them via ``extra_patterns``.
@@ -43,7 +53,8 @@ Limitations, stated plainly:
   claims. A token whose header or payload is not a JSON object does
   not flag either, even though some issuers bend that shape.
 - A key split across lines, redacted with asterisks, or shown only
-  partially will not be caught. This scanner sees literal text, not intent.
+  partially will not be caught, apart from the PEM header above, which
+  flags on its own. This scanner sees literal text, not intent.
 """
 
 from __future__ import annotations
@@ -152,6 +163,15 @@ _NAMED: list[tuple[str, re.Pattern[str], float]] = [
         "Twilio API key",
         re.compile(r"\bSK[0-9a-f]{32,}\b"),
         0.96,
+    ),
+    (
+        # PEM private keys: the header line alone is the finding, so a
+        # truncated block still flags and the span stays on the header.
+        # Certificates and public keys share the PEM framing but are
+        # public material, so they are deliberately not in this pattern.
+        "Private key block (PEM)",
+        re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY-----"),
+        0.98,
     ),
     (
         "Generic secret assignment",
